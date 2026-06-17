@@ -2,29 +2,23 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
-<title>ぷよぷよスマホ対応</title>
-
+<title>ぷよぷよ完全版</title>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
 <style>
-body {
+body{
   text-align:center;
   background:#222;
   color:white;
   font-family:sans-serif;
 }
 
-canvas {
+canvas{
   background:#111;
   margin:10px;
 }
 
-/* ボタンUI */
-.controls {
-  margin-top:10px;
-}
-
-button {
+.controls button{
   font-size:20px;
   padding:15px 25px;
   margin:5px;
@@ -32,16 +26,16 @@ button {
   border:none;
 }
 
-/* 押しやすく */
-button:active {
-  background:#888;
+.info{
+  margin-top:10px;
+  font-size:18px;
 }
 </style>
 </head>
 
 <body>
 
-<h2>ぷよぷよ（スマホ対応）</h2>
+<h2>ぷよぷよ完全版</h2>
 
 <canvas id="game" width="240" height="480"></canvas>
 
@@ -55,12 +49,23 @@ button:active {
   <button onclick="drop()">↓</button>
 </div>
 
+<div class="info">
+  <p>スコア: <span id="score">0</span></p>
+  <p>最大連鎖: <span id="maxChain">0</span></p>
+  <p>消去総数: <span id="totalClear">0</span></p>
+</div>
+
 <script>
 const COLS=6, ROWS=12, SIZE=40;
 const colors=["","red","blue","green","yellow"];
 
 let field = Array.from({length:ROWS},()=>Array(COLS).fill(0));
+
 let puyo = newPuyo();
+
+let score=0;
+let maxChain=0;
+let totalClear=0;
 
 function rand(){ return Math.floor(Math.random()*4)+1; }
 
@@ -132,9 +137,9 @@ function fix(){
   let dx=[0,1,0,-1][puyo.rot];
   let dy=[-1,0,1,0][puyo.rot];
 
-  let blocks = [
-    {x:puyo.x, y:puyo.y, c:puyo.color},
-    {x:puyo.x+dx, y:puyo.y+dy, c:puyo.subColor}
+  let blocks=[
+    {x:puyo.x,y:puyo.y,c:puyo.color},
+    {x:puyo.x+dx,y:puyo.y+dy,c:puyo.subColor}
   ];
 
   blocks.forEach(b=>{
@@ -142,7 +147,8 @@ function fix(){
   });
 
   applyGravity();
-  clearPuyo();
+  chain(0);
+
   puyo=newPuyo();
 }
 
@@ -162,9 +168,10 @@ function applyGravity(){
   }while(moved);
 }
 
-function clearPuyo(){
+function chain(count){
   let visited=Array.from({length:ROWS},()=>Array(COLS).fill(false));
   let removed=false;
+  let clearedThisTurn=0;
 
   for(let y=0;y<ROWS;y++){
     for(let x=0;x<COLS;x++){
@@ -173,7 +180,10 @@ function clearPuyo(){
         dfs(x,y,field[y][x],group,visited);
 
         if(group.length>=4){
-          group.forEach(([gx,gy])=>field[gy][gx]=0);
+          group.forEach(([gx,gy])=>{
+            field[gy][gx]=0;
+          });
+          clearedThisTurn += group.length;
           removed=true;
         }
       }
@@ -181,8 +191,17 @@ function clearPuyo(){
   }
 
   if(removed){
+    count++;
+    maxChain = Math.max(maxChain,count);
+    totalClear += clearedThisTurn;
+
+    // スコア（連鎖ボーナス）
+    score += clearedThisTurn * 10 * count;
+
+    updateUI();
+
     applyGravity();
-    setTimeout(clearPuyo,200);
+    setTimeout(()=>chain(count),200);
   }
 }
 
@@ -199,7 +218,12 @@ function dfs(x,y,c,group,visited){
   dfs(x,y-1,c,group,visited);
 }
 
-/* キーボード対応も残す */
+function updateUI(){
+  document.getElementById("score").textContent=score;
+  document.getElementById("maxChain").textContent=maxChain;
+  document.getElementById("totalClear").textContent=totalClear;
+}
+
 document.addEventListener("keydown",e=>{
   if(e.key==="ArrowLeft") move(-1,0);
   if(e.key==="ArrowRight") move(1,0);
@@ -207,11 +231,11 @@ document.addEventListener("keydown",e=>{
   if(e.key==="ArrowUp") rotate();
 });
 
-/* ゲームループ */
+/* 落下速度 1/4（ゆっくり） */
 setInterval(()=>{
   drop();
   draw();
-},500);
+},2000);
 
 draw();
 </script>
